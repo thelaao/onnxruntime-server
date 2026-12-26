@@ -12,23 +12,42 @@ COPY deploy/build-docker/release-assets.sh deploy/build-docker/VERSION /app/sour
 WORKDIR /app/source/onnxruntime-server
 
 ARG TARGETPLATFORM
-RUN case ${TARGETPLATFORM} in \
+RUN sed -i 's/\r$//' download-onnxruntime.sh release-assets.sh VERSION && \
+    case ${TARGETPLATFORM} in \
          "linux/amd64")  ./download-onnxruntime.sh linux x64 ;; \
          "linux/arm64")  ./download-onnxruntime.sh linux aarch64 ;; \
     esac
 
+# OpenVINO Execution Provider plugin (ONNX Runtime plugin EP). The prebuilt wheel bundles the
+# plugin shared library plus the matching OpenVINO and TBB runtime libraries. It is x86_64 only;
+# arm64 CPU images keep the plain CPU EP.
+ARG OPENVINO_EP_VERSION=1.9.0
+ARG OPENVINO_EP_WHEEL_URL=https://files.pythonhosted.org/packages/d8/01/456c195870a76af4e035046042910b4974d52ea5a8fb268765eea14e1766/onnxruntime_ep_openvino-1.9.0-py3-none-manylinux_2_28_x86_64.whl
+ARG OPENVINO_EP_WHEEL_SHA256=dc354a128868312a98bce8adf2540b8eb4c40190f307d55f2227d8979b28bc40
+RUN mkdir -p /opt/openvino-ep && \
+    case ${TARGETPLATFORM} in \
+         "linux/amd64") \
+             curl -fsSL -o /tmp/openvino-ep.whl "${OPENVINO_EP_WHEEL_URL}" && \
+             echo "${OPENVINO_EP_WHEEL_SHA256}  /tmp/openvino-ep.whl" | sha256sum -c - && \
+             unzip -q /tmp/openvino-ep.whl 'onnxruntime_ep_openvino/*' -d /tmp/openvino-ep && \
+             cp -a /tmp/openvino-ep/onnxruntime_ep_openvino/. /opt/openvino-ep/ ;; \
+         "linux/arm64") ;; \
+    esac
+
 RUN cmake -DBoost_USE_STATIC_LIBS=ON -DOPENSSL_USE_STATIC_LIBS=ON -B build -S . -DCMAKE_BUILD_TYPE=Release
-RUN cmake --build build --parallel 8 --target onnxruntime_server_standalone
+RUN cmake --build build --parallel 2 --target onnxruntime_server_standalone
 RUN cmake --install build --prefix /app/onnxruntime-server
 
 # target
 FROM ubuntu:24.04 AS target
 COPY --from=builder /app/onnxruntime-server /app
 COPY --from=builder /usr/local/onnxruntime /usr/local/onnxruntime
+COPY --from=builder /opt/openvino-ep /opt/openvino-ep
 
 WORKDIR /app
 RUN mkdir -p models logs certs
 
 ENV ONNX_SERVER_CONFIG_PRIORITY=env
-ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/cuda/lib64:/usr/local/onnxruntime/lib
+ENV ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY=/opt/openvino-ep/libonnxruntime_providers_openvino_plugin.so
+ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/cuda/lib64:/usr/local/onnxruntime/lib:/opt/openvino-ep
 ENTRYPOINT ["/app/bin/onnxruntime_server", "--model-dir", "models", "--log-file", "logs/app.log", "--access-log-file", "logs/access.log", "--tcp-port", "6432", "--http-port", "80"]

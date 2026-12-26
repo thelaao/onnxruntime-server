@@ -20,6 +20,11 @@ The build script supplies each CUDA SDK from the matching 1.32.0 server image by
 digest. Only the runtime directory is copied. The server is compiled from the
 current checkout for all three variants.
 
+The x86_64 CPU image also includes the OpenVINO plugin EP (`onnxruntime-ep-openvino`
+1.9.0 wheel, pinned by SHA-256) under `/opt/openvino-ep`. It is exposed to the server via
+`ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY`; arm64 CPU images do not include it. Enable it per
+session with `"openvino": true` or `ONNX_SERVER_PREPARE_MODEL="...:...(openvino=true)"`.
+
 The tags retain the existing format: `kibaes/onnxruntime-server:<version>-linux-cpu`,
 `<version>-linux-cuda12`, and `<version>-linux-cuda13`. The script prints these tags
 before building, and prints each command before executing it.

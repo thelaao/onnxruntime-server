@@ -20,6 +20,7 @@ set(SOURCE_FILES
         onnx/value_info.cpp
         onnx/execution/input_value.cpp
         onnx/execution/context.cpp
+        onnx/openvino/session_options.cpp
 
         transport/server.cpp
         transport/tcp/tcp_session.cpp
@@ -92,10 +93,10 @@ include_directories(${Boost_INCLUDE_DIR} ${ONNX_RUNTIME_INCLUDE_DIRS} ${OPENSSL_
 link_directories(${Boost_LIBRARY_DIRS} ${ONNX_RUNTIME_LIBRARY_DIRS} ${OPENSSL_LIBRARY_DIRS})
 
 add_library(${PROJECT_NAME} STATIC SHARED ${SOURCE_FILES})
-target_link_libraries(${PROJECT_NAME} ${Boost_LIBRARIES} ${ONNX_RUNTIME_LIBRARIES} ${OPENSSL_LIBRARIES})
+target_link_libraries(${PROJECT_NAME} ${Boost_LIBRARIES} ${ONNX_RUNTIME_LIBRARIES} ${OPENSSL_LIBRARIES} ${CMAKE_DL_LIBS})
 
 add_library(${PROJECT_NAME}_static STATIC $<TARGET_OBJECTS:${PROJECT_NAME}>)
-target_link_libraries(${PROJECT_NAME}_static ${Boost_LIBRARIES} ${ONNX_RUNTIME_LIBRARIES} ${OPENSSL_LIBRARIES})
+target_link_libraries(${PROJECT_NAME}_static ${Boost_LIBRARIES} ${ONNX_RUNTIME_LIBRARIES} ${OPENSSL_LIBRARIES} ${CMAKE_DL_LIBS})
 
 add_subdirectory(standalone)
 

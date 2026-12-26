@@ -8,6 +8,7 @@
 - [`1.32.0a-linux-cuda13`](https://github.com/kibae/onnxruntime-server/blob/main/deploy/build-docker/linux-cuda13.dockerfile) amd64(CUDA 13.x, cuDNN 9.x)
 - [`1.32.0a-linux-cuda12`](https://github.com/kibae/onnxruntime-server/blob/main/deploy/build-docker/linux-cuda12.dockerfile) amd64(CUDA 12.x, cuDNN 9.x)
 - [`1.32.0a-linux-cpu`](https://github.com/kibae/onnxruntime-server/blob/main/deploy/build-docker/linux-cpu.dockerfile) amd64, arm64
+    - amd64 includes the Intel OpenVINO plugin execution provider (enable a session with `"openvino": true`).
 
 # How to use this image
 
@@ -133,7 +134,7 @@ services:
       - ONNX_SERVER_HTTPS_CERT=/app/certs/cert.pem
       - ONNX_SERVER_HTTPS_KEY=/app/certs/key.pem
 
-      # for onnx session preparation
+      # for onnx session preparation (OpenVINO on Intel CPU: image:v1(openvino=true))
       - ONNX_SERVER_PREPARE_MODEL="model1:v1(cuda=true) model1:v2(cuda=0) model2:v2"
 
       # for swagger(optional)

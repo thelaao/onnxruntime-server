@@ -261,6 +261,25 @@ TEST(unit_test_session, ExtensionsRegistrationFailsLoudly) {
 	);
 }
 
+// Validation shape only: openvino=false and an absent option must both keep the default
+// (disabled), while a non-boolean/non-object value is rejected before touching the plugin.
+TEST(unit_test_session, OpenVINOOptionDefaultAndValidation) {
+	Orts::onnx::session_key key("sample", "1");
+	auto default_session = std::make_shared<Orts::onnx::session>(key, model1_path.string());
+	ASSERT_EQ(default_session->to_json()["option"]["openvino"], false);
+
+	auto disabled_session = std::make_shared<Orts::onnx::session>(
+		key, model1_path.string(), R"({"openvino": false})"_json
+	);
+	ASSERT_EQ(disabled_session->to_json()["option"]["openvino"], false);
+
+	EXPECT_ANY_THROW(
+		auto invalid_session = std::make_shared<Orts::onnx::session>(
+			key, model1_path.string(), R"({"openvino": "CPU"})"_json
+		);
+	);
+}
+
 // Cover the option string grammar end-to-end: empty/whitespace input, malformed model keys that
 // must throw, well-formed lists with various spacing, the legacy scalar cuda shortcut, dotted
 // notation producing nested objects, repeated "extensions" keys accumulating into a deduped
@@ -325,6 +344,13 @@ TEST(unit_test_session_key, Parse) {
 	ASSERT_TRUE(parse_dotted_session[0].option["session_options"].is_object());
 	ASSERT_EQ(parse_dotted_session[0].option["session_options"]["intra_op_num_threads"], 4);
 	ASSERT_EQ(parse_dotted_session[0].option["session_options"]["graph_optimization_level"], "all");
+
+	auto parse_openvino = Orts::onnx::session_key_with_option::parse(
+		"model:version(openvino.device=CPU, openvino.enable_causallm=false)"
+	);
+	ASSERT_TRUE(parse_openvino[0].option["openvino"].is_object());
+	ASSERT_EQ(parse_openvino[0].option["openvino"]["device"], "CPU");
+	ASSERT_EQ(parse_openvino[0].option["openvino"]["enable_causallm"], false);
 
 	// scalar followed by dotted on the same group: dotted wins (scalar discarded)
 	auto parse_scalar_then_dotted = Orts::onnx::session_key_with_option::parse(

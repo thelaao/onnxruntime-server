@@ -134,6 +134,7 @@ namespace onnxruntime_server {
 			std::vector<const char *> outputNames;
 
 			json _option = json::object();
+			bool openvino_registered = false;
 
 			void init();
 			void override_shape(const char *option_key, value_info &value);

@@ -38,6 +38,18 @@ Content-Type: application/json
   }
 }
 
+### Execute session 2 using OpenVINO
+POST {{host}}/api/sessions/sample/3
+Content-Type: application/json
+
+{
+  "model": "sample",
+  "version": "3",
+  "option": {
+    "openvino": true
+  }
+}
+
 ### Execute session 1
 POST {{host}}/api/sessions/sample/1
 Content-Type: application/json

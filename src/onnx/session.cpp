@@ -9,6 +9,7 @@
 #ifdef HAS_CUDA
 #include "cuda/session_options.hpp"
 #endif
+#include "openvino/session_options.hpp"
 
 namespace {
 
@@ -274,6 +275,7 @@ json Orts::onnx::session::collect_extensions(const json &option) {
 Orts::onnx::session::session(session_key key, const json &option)
 	: session_options(), created_at(std::chrono::system_clock::now()), allocator(), key(std::move(key)) {
 	_option["cuda"] = false;
+	_option["openvino"] = false;
 
 	// session-level options (apply before EP/extension registration)
 	if (option.contains("session_options") && option["session_options"].is_object()) {
@@ -297,6 +299,14 @@ Orts::onnx::session::session(session_key key, const json &option)
 #else
 		throw runtime_error("CUDA is not supported");
 #endif
+	}
+
+	if (option.contains("openvino") && (
+		    option["openvino"].is_object() ||
+		    (option["openvino"].is_boolean() && option["openvino"].get<bool>()))) {
+		_option["openvino"] = append_openvino_session_options(env, session_options, option, openvino_registered);
+	} else if (option.contains("openvino") && !option["openvino"].is_boolean() && !option["openvino"].is_null()) {
+		throw runtime_error("openvino option must be a boolean or an object");
 	}
 
 	if (option.contains("input_shape") && option["input_shape"].is_object())
@@ -386,6 +396,8 @@ void onnxruntime_server::onnx::session::override_shape(const char *option_key, v
 
 Orts::onnx::session::~session() {
 	delete ort_session;
+	ort_session = nullptr;
+	unregister_openvino_session_options(env, openvino_registered);
 }
 
 void Orts::onnx::session::touch() {

@@ -13,7 +13,7 @@
     - If you have exported ML models trained in various environments as ONNX files, you can provide inference APIs
       without writing additional code or
       metadata. [Just place the ONNX files into the directory structure.](#run-the-server)
-    - Each ONNX session, you can choose to use CPU or CUDA.
+    - Each ONNX session, you can choose to use CPU, CUDA, or Intel OpenVINO.
     - Analyze the input/output of ONNX models to provide type/shape information for your collaborators.
     - Built-in Swagger API documentation makes it easy for collaborators to test ML models through the
       API. ([API example](https://kibae.github.io/onnxruntime-server/swagger/))
@@ -152,7 +152,7 @@ sudo cmake --install build --prefix /usr/local/onnxruntime-server
 | `--model-upload-limit`    | `ONNX_SERVER_MODEL_UPLOAD_LIMIT`    | TCP `CREATE_SESSION` model binary upload size limit. The uploaded model is streamed to disk (not held in RAM) and loaded from there.<br/>Default: 1024 * 1024 * 1024 * 2(2GB)                                                                                                                                                                    |
 | `--model-upload-dir`      | `ONNX_SERVER_MODEL_UPLOAD_DIR`      | Directory for streaming uploaded model binaries to disk (TCP `CREATE_SESSION`).<br/>If empty, the OS temp directory is used. Set a disk-backed path when the temp dir is tmpfs (RAM), so large uploads do not defeat the streaming (OOM-avoidance) purpose.<br/>Default: empty (OS temp directory)                                               |
 | `--model-dir`             | `ONNX_SERVER_MODEL_DIR`             | Model directory path<br/>The onnx model files must be located in the following path:<br/>`${model_dir}/${model_name}/${model_version}/model.onnx` or<br/>`${model_dir}/${model_name}/${model_version}.onnx`<br/>Default: `models`                                                                                                               |
-| `--prepare-model`         | `ONNX_SERVER_PREPARE_MODEL`         | Pre-create some model sessions at server startup.<br/><br/>Format as a space-separated list of `model_name:model_version` or `model_name:model_version(opt1=val1, opt2=val2, ...)`. Option keys may use dotted notation to address nested groups (e.g. `cuda.device_id`, `session_options.intra_op_num_threads`). Repeating the `extensions` key accumulates a deduplicated array. Option entries that do not match the grammar are skipped silently rather than failing the whole list.<br/><br/>Examples:<br/>- `model1:v1 model2:v9`<br/>- `model1:v1(cuda=true) model2:v9(cuda=1)`<br/>- `bert:v1(cuda.device_id=0, cuda.gpu_mem_limit=2147483648)`<br/>- `bert:v1(session_options.intra_op_num_threads=4, session_options.graph_optimization_level=all)`<br/>- `bert:v1(extensions=/usr/local/lib/libortextensions.so)` |
+| `--prepare-model`         | `ONNX_SERVER_PREPARE_MODEL`         | Pre-create some model sessions at server startup.<br/><br/>Format as a space-separated list of `model_name:model_version` or `model_name:model_version(opt1=val1, opt2=val2, ...)`. Option keys may use dotted notation to address nested groups (e.g. `cuda.device_id`, `session_options.intra_op_num_threads`). Repeating the `extensions` key accumulates a deduplicated array. Option entries that do not match the grammar are skipped silently rather than failing the whole list.<br/><br/>Examples:<br/>- `model1:v1 model2:v9`<br/>- `model1:v1(cuda=true) model2:v9(cuda=1)`<br/>- `bert:v1(cuda.device_id=0, cuda.gpu_mem_limit=2147483648)`<br/>- `bert:v1(session_options.intra_op_num_threads=4, session_options.graph_optimization_level=all)`<br/>- `bert:v1(openvino=true)`<br/>- `bert:v1(openvino.device=CPU)`<br/>- `bert:v1(extensions=/usr/local/lib/libortextensions.so)` |
 
 ### Backend options
 
@@ -198,7 +198,7 @@ server neither adds to it nor changes its default.
       amd64(CUDA 12.x, cuDNN 9.x)
     - [
       `1.32.0a-linux-cpu`](https://github.com/kibae/onnxruntime-server/blob/main/deploy/build-docker/linux-cpu.dockerfile)
-      amd64, arm64
+      amd64, arm64 (amd64 includes the OpenVINO plugin execution provider)
 
 ```shell
 DOCKER_IMAGE=kibaes/onnxruntime-server:1.32.0a-linux-cuda13 # or 1.32.0a-linux-cuda12 or 1.32.0a-linux-cpu
@@ -322,6 +322,40 @@ exactly what ORT stored.
 Backward-compatible shortcuts:
 - `"cuda": true`  — enable CUDA with all defaults (`device_id=0`).
 - `"cuda": 1`     — enable CUDA on `device_id=1`.
+
+## OpenVINO execution provider options
+
+The Linux x86_64 CPU Docker image bundles the
+[ONNX Runtime OpenVINO plugin execution provider](https://github.com/onnxruntime/onnxruntime-ep-openvino)
+and its OpenVINO runtime libraries, so Intel CPUs can use OpenVINO without rebuilding ONNX Runtime.
+Enable it with `"openvino": true` (defaults to the `CPU` OpenVINO device) or an object:
+
+```json
+{
+  "model": "image",
+  "version": "v1",
+  "option": {
+    "openvino": {
+      "device": "CPU",
+      "enable_causallm": false,
+      "load_config": "{\"CPU\":{\"INFERENCE_NUM_THREADS\":2}}"
+    }
+  }
+}
+```
+
+- `device` (or legacy `device_type`) selects an `ov_device` reported by the plugin: `CPU` (default),
+  `GPU`, `GPU.N`, `NPU`, or `AUTO` to use the plugin's automatic device selection.
+- Every other key is forwarded as a string-valued plugin EP option (`load_config`,
+  `enable_causallm`, `reshape_input`, `dump_subgraphs`, ...). JSON objects passed as values are
+  serialized to strings; `options` may also be used as a nested object for the same options.
+- The response echoes the normalized object (`{"device":"CPU","<option>":"<value>", ...}`).
+
+The plugin library is auto-discovered next to `libonnxruntime.so`, in the Docker image path
+(`/opt/openvino-ep/libonnxruntime_providers_openvino_plugin.so`), or via the
+`ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY` environment variable. Requesting OpenVINO fails clearly when
+the plugin is not installed. The OpenVINO plugin is x86_64-only and is present in the
+`linux-cpu` image; if you use a custom runtime path, set `ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY`.
 
 For more details on the session creation request, please refer to
 the [API documentation](https://kibae.github.io/onnxruntime-server/swagger/#/ONNX%20Runtime%20Session/createSession).

@@ -283,6 +283,13 @@ components:
             - type: boolean
               description: CUDA disabled (false) — present for backward compatibility.
             - $ref: '#/components/schemas/ONNXSessionOptionCUDA'
+        openvino:
+          nullable: true
+          required: false
+          oneOf:
+            - type: boolean
+              description: OpenVINO disabled (false) - present by default.
+            - $ref: '#/components/schemas/ONNXSessionOptionOpenVINO'
         extensions:
           type: array
           description: Registered onnxruntime-extensions library paths in registration order, deduplicated.
@@ -306,6 +313,13 @@ components:
             - type: integer
               description: Enable CUDA on the given device_id.
             - $ref: '#/components/schemas/ONNXSessionOptionCUDA'
+        openvino:
+          nullable: false
+          required: false
+          oneOf:
+            - type: boolean
+              description: Enable OpenVINO on the default CPU device.
+            - $ref: '#/components/schemas/ONNXSessionOptionOpenVINO'
         input_shape:
           type: object
           description: Input shape overrides keyed by input name.
@@ -396,6 +410,48 @@ components:
           Any additional CUDA Execution Provider V2 key understood by your ORT build is
           forwarded as-is. Refer to the ORT CUDA EP documentation for the full list of
           accepted keys.
+    ONNXSessionOptionOpenVINO:
+      type: object
+      description: |
+        Intel OpenVINO Execution Provider (plugin EP) options. The response echoes the
+        normalized object: `device` plus every provider option as a string. Requires the
+        OpenVINO plugin library to be installed (included in the x86_64 linux-cpu image).
+      properties:
+        device:
+          type: string
+          description: OpenVINO ov_device to select (CPU, GPU, GPU.N, NPU, or AUTO). Defaults to CPU.
+          nullable: false
+          example: CPU
+        device_type:
+          type: string
+          description: Legacy alias for device (request only).
+          nullable: false
+          deprecated: true
+        plugin_library:
+          type: string
+          description: Optional path to the plugin shared library (request only).
+          nullable: false
+        load_config:
+          type: string
+          description: OpenVINO runtime properties as a JSON string (or path to a JSON file).
+          nullable: false
+        enable_causallm:
+          type: boolean
+          description: Use the stateful KV-cache execution path for causal LM models.
+          nullable: false
+        reshape_input:
+          type: string
+          description: Input reshape specification, comma-separated name[dims].
+          nullable: false
+        dump_subgraphs:
+          type: string
+          description: Directory where OpenVINO subgraphs are dumped as IR XML/BIN pairs.
+          nullable: false
+      additionalProperties:
+        description: |
+          Any additional OpenVINO plugin EP option. Values are converted to strings before
+          being forwarded to SessionOptionsAppendExecutionProvider_V2. The `options` object
+          may be used to nest the same provider options.
     ONNXSessionOptionsGroup:
       type: object
       description: |
