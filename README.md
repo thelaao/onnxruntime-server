@@ -360,7 +360,7 @@ OpenVINO; with `--prepare-model` this is expressed as
 - The response echoes the normalized object (`{"device":"CPU","<option>":"<value>", ...}`).
 
 The plugin library is auto-discovered next to `libonnxruntime.so`, in the Docker image path
-(`/opt/openvino-ep/libonnxruntime_providers_openvino_plugin.so`), or via the
+(`/usr/local/onnxruntime/lib/libonnxruntime_providers_openvino_plugin.so`), or via the
 `ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY` environment variable. Requesting OpenVINO fails clearly when
 the plugin is not installed. The OpenVINO plugin is x86_64-only and is present in the
 `linux-cpu` image; if you use a custom runtime path, set `ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY`.

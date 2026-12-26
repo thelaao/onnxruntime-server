@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <mutex>
 #include <sstream>
 #include <string_view>
 #include <unordered_map>
@@ -122,19 +123,35 @@ std::wstring to_wide(const std::string &s) {
 }
 #endif
 
-void register_plugin_library(Ort::Env &env, const std::string &library_path, bool &registered) {
-	try {
+// ONNX Runtime's plugin EP registry is process-wide, even though RegisterExecutionProviderLibrary
+// takes an Ort::Env*. Sessions each own their own Env, so register once and reference-count
+// sessions until the last OpenVINO session releases the plugin.
+std::mutex registration_mutex;
+int registration_count = 0;
+std::string registered_library_path;
+
+void acquire_plugin_library(Ort::Env &env, const std::string &library_path, bool &registered) {
+	std::lock_guard<std::mutex> lock(registration_mutex);
+	if (registration_count == 0) {
+		try {
 #ifdef _WIN32
-		env.RegisterExecutionProviderLibrary(OPENVINO_REGISTRATION_NAME, to_wide(library_path));
+			env.RegisterExecutionProviderLibrary(OPENVINO_REGISTRATION_NAME, to_wide(library_path));
 #else
-		env.RegisterExecutionProviderLibrary(OPENVINO_REGISTRATION_NAME, library_path);
+			env.RegisterExecutionProviderLibrary(OPENVINO_REGISTRATION_NAME, library_path);
 #endif
-		registered = true;
-	} catch (const Ort::Exception &e) {
+		} catch (const Ort::Exception &e) {
+			throw onnxruntime_server::runtime_error(
+				std::string("Failed to load OpenVINO EP plugin library (") + library_path + "): " + e.what()
+			);
+		}
+		registered_library_path = library_path;
+	} else if (registered_library_path != library_path) {
 		throw onnxruntime_server::runtime_error(
-			std::string("Failed to load OpenVINO EP plugin library (") + library_path + "): " + e.what()
+			"OpenVINO EP plugin library is already registered from a different path: " + registered_library_path
 		);
 	}
+	++registration_count;
+	registered = true;
 }
 
 void parse_openvino_option(
@@ -226,6 +243,11 @@ void unregister_openvino_session_options(Ort::Env &env, bool &registered) {
 	if (!registered)
 		return;
 	registered = false;
+
+	std::lock_guard<std::mutex> lock(registration_mutex);
+	if (registration_count <= 0 || --registration_count > 0)
+		return;
+	registered_library_path.clear();
 	try {
 		env.UnregisterExecutionProviderLibrary(OPENVINO_REGISTRATION_NAME);
 	} catch (const std::exception &e) {
@@ -244,7 +266,7 @@ json append_openvino_session_options(
 	parse_openvino_option(openvino, device, ep_options);
 
 	try {
-		register_plugin_library(env, library_path, registered);
+		acquire_plugin_library(env, library_path, registered);
 		auto selected_devices = select_devices(env, device);
 
 		try {

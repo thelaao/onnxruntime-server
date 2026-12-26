@@ -137,6 +137,7 @@ namespace onnxruntime_server {
 			bool openvino_registered = false;
 
 			void init();
+			void cleanup();
 			void override_shape(const char *option_key, value_info &value);
 
 			explicit session(session_key key, const json &option);

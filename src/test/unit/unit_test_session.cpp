@@ -278,6 +278,11 @@ TEST(unit_test_session, OpenVINOOptionDefaultAndValidation) {
 			key, model1_path.string(), R"({"openvino": "CPU"})"_json
 		);
 	);
+	EXPECT_ANY_THROW(
+		auto null_session = std::make_shared<Orts::onnx::session>(
+			key, model1_path.string(), R"({"openvino": null})"_json
+		);
+	);
 }
 
 // Cover the option string grammar end-to-end: empty/whitespace input, malformed model keys that

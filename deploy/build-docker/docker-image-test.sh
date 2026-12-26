@@ -78,6 +78,37 @@ else
     echo ${ERROR}
     exit 1
   fi
+
+  # Verify the OpenVINO plugin EP is bundled, auto-discovered and can run inference.
+  curl -fsSX 'POST' \
+    "$BASE_URL/api/sessions" \
+    -H 'accept: application/json' \
+    -H 'Content-Type: application/json' \
+    -d '{"model": "sample", "version": "1", "option":{"openvino": true, "session_options": {"graph_optimization_level": "disable"}}}' | jq -e 'if type == "object" and .error != null then error(tostring) else . end' || exit 1
+
+  OPENVINO_DEVICE=$(curl -fsSX 'GET' \
+    "$BASE_URL/api/sessions/sample/1" \
+    -H 'accept: application/json' | jq -r '.option.openvino.device // empty' || exit 1)
+
+  if [ "${OPENVINO_DEVICE}" != "CPU" ]; then
+    echo "OpenVINO CPU device is not available: ${OPENVINO_DEVICE}"
+    exit 1
+  fi
+
+  GRAPH_OPT_LEVEL=$(curl -fsSX 'GET' \
+    "$BASE_URL/api/sessions/sample/1" \
+    -H 'accept: application/json' | jq -r '.option.session_options.graph_optimization_level // empty' || exit 1)
+
+  if [ "${GRAPH_OPT_LEVEL}" != "disable" ]; then
+    echo "OpenVINO session graph optimization level mismatch: ${GRAPH_OPT_LEVEL}"
+    exit 1
+  fi
+
+  curl -fsSX 'POST' \
+    "$BASE_URL/api/sessions/sample/1" \
+    -H 'accept: application/json' \
+    -H 'Content-Type: application/json' \
+    -d '{"x": [[1]], "y": [[2]], "z": [[3]]}' | jq -e 'if type == "object" and .error == null and (.output | type) == "array" and (.output | length) > 0 then . else error("OpenVINO inference did not return model output: " + tostring) end' || exit 1
 fi
 
 curl -fsSX 'POST' \

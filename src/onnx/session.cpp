@@ -305,7 +305,7 @@ Orts::onnx::session::session(session_key key, const json &option)
 		    option["openvino"].is_object() ||
 		    (option["openvino"].is_boolean() && option["openvino"].get<bool>()))) {
 		_option["openvino"] = append_openvino_session_options(env, session_options, option, openvino_registered);
-	} else if (option.contains("openvino") && !option["openvino"].is_boolean() && !option["openvino"].is_null()) {
+	} else if (option.contains("openvino") && !option["openvino"].is_boolean()) {
 		throw runtime_error("openvino option must be a boolean or an object");
 	}
 
@@ -327,16 +327,26 @@ Orts::onnx::session::session(session_key key, const std::string &path, const jso
 	auto model_path = path.c_str();
 #endif
 
-	ort_session = new Ort::Session(env, model_path, session_options);
-	init();
+	try {
+		ort_session = new Ort::Session(env, model_path, session_options);
+		init();
+	} catch (...) {
+		cleanup();
+		throw;
+	}
 }
 
 Orts::onnx::session::session(
 	session_key key, const char *model_data, const size_t model_data_length, const json &option
 )
 	: session(std::move(key), option) {
-	ort_session = new Ort::Session(env, model_data, model_data_length, session_options);
-	init();
+	try {
+		ort_session = new Ort::Session(env, model_data, model_data_length, session_options);
+		init();
+	} catch (...) {
+		cleanup();
+		throw;
+	}
 }
 
 void Orts::onnx::session::init() {
@@ -394,10 +404,17 @@ void onnxruntime_server::onnx::session::override_shape(const char *option_key, v
 	}
 }
 
-Orts::onnx::session::~session() {
+void Orts::onnx::session::cleanup() {
 	delete ort_session;
 	ort_session = nullptr;
+	// Release session options before unregistering the plugin library so no provider factory
+	// references remain when the plugin is unloaded.
+	session_options = Ort::SessionOptions();
 	unregister_openvino_session_options(env, openvino_registered);
+}
+
+Orts::onnx::session::~session() {
+	cleanup();
 }
 
 void Orts::onnx::session::touch() {

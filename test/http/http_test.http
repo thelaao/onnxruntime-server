@@ -38,15 +38,18 @@ Content-Type: application/json
   }
 }
 
-### Execute session 2 using OpenVINO
-POST {{host}}/api/sessions/sample/3
+### Create session 3 using OpenVINO
+POST {{host}}/api/sessions
 Content-Type: application/json
 
 {
   "model": "sample",
   "version": "3",
   "option": {
-    "openvino": true
+    "openvino": true,
+    "session_options": {
+      "graph_optimization_level": "disable"
+    }
   }
 }
 

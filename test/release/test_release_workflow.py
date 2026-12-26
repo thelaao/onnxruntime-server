@@ -49,6 +49,10 @@ elif name == 'curl':
         if url.endswith('/version'): print('1.30.0')
         elif '-fsSX' in a and 'POST' in a and url.endswith('/sessions/sample/2'):
             print(json.dumps({'option': {}} if mode == 'missing-output' else {'output': [0.5]}))
+        elif '-fsSX' in a and 'GET' in a and url.endswith('/sessions/sample/1'):
+            print(json.dumps({'option': {'openvino': {'device': 'CPU'}, 'session_options': {'graph_optimization_level': 'disable'}}}))
+        elif '-fsSX' in a and 'POST' in a and url.endswith('/sessions/sample/1'):
+            print(json.dumps({'output': [0.5]}))
         else: print(json.dumps({'option': {'cuda': {'device_id': 0}}}))
     elif '/releases/tags/' in url:
         if mode == 'api-fail': sys.exit(22)

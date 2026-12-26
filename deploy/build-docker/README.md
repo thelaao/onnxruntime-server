@@ -21,8 +21,8 @@ digest. Only the runtime directory is copied. The server is compiled from the
 current checkout for all three variants.
 
 The x86_64 CPU image also includes the OpenVINO plugin EP (`onnxruntime-ep-openvino`
-1.9.0 wheel, pinned by SHA-256) under `/opt/openvino-ep`. It is exposed to the server via
-`ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY`; arm64 CPU images do not include it. Enable it per
+1.9.0 wheel, pinned by SHA-256) installed into `/usr/local/onnxruntime/lib` so it is
+auto-discovered by the server; arm64 CPU images do not include it. Enable it per
 session with `"openvino": true` (recommended together with
 `"session_options": {"graph_optimization_level": "disable"}`) or
 `ONNX_SERVER_PREPARE_MODEL="...:...(openvino=true, session_options.graph_optimization_level=disable)"`.
