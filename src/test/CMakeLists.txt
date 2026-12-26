@@ -53,6 +53,10 @@ add_executable(unit_test_value_info unit/unit_test_value_info.cpp)
 target_link_libraries(unit_test_value_info PRIVATE ${TEST_LIBS})
 add_test(NAME unit_test_value_info COMMAND unit_test_value_info)
 
+add_executable(unit_test_openvino unit/unit_test_openvino.cpp)
+target_link_libraries(unit_test_openvino PRIVATE ${TEST_LIBS})
+add_test(NAME unit_test_openvino COMMAND unit_test_openvino)
+
 
 # _______ ___    _______
 #|   ____|__ \  |   ____|
