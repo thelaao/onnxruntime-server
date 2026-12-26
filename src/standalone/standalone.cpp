@@ -51,7 +51,7 @@ int onnxruntime_server::standalone::init_config(int argc, char **argv) {
 			"  - openvino=true or openvino.device=CPU (plugin EP must be installed)\n"
 			"\n"
 			"eg) \"model1:v1 model2:v9\"\n    \"model1:v1(cuda=true) model2:v9(cuda=0) model2:v13(cuda=1)\"\n"
-			"    \"model1:v1(openvino=true)\""
+			"    \"model1:v1(openvino=true, session_options.graph_optimization_level=disable)\""
 		);
 
 		po::options_description po_tcp("TCP Backend");

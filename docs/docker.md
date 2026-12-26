@@ -134,7 +134,7 @@ services:
       - ONNX_SERVER_HTTPS_CERT=/app/certs/cert.pem
       - ONNX_SERVER_HTTPS_KEY=/app/certs/key.pem
 
-      # for onnx session preparation (OpenVINO on Intel CPU: image:v1(openvino=true))
+      # for onnx session preparation (OpenVINO on Intel CPU: image:v1(openvino=true, session_options.graph_optimization_level=disable))
       - ONNX_SERVER_PREPARE_MODEL="model1:v1(cuda=true) model1:v2(cuda=0) model2:v2"
 
       # for swagger(optional)

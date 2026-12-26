@@ -152,7 +152,7 @@ sudo cmake --install build --prefix /usr/local/onnxruntime-server
 | `--model-upload-limit`    | `ONNX_SERVER_MODEL_UPLOAD_LIMIT`    | TCP `CREATE_SESSION` model binary upload size limit. The uploaded model is streamed to disk (not held in RAM) and loaded from there.<br/>Default: 1024 * 1024 * 1024 * 2(2GB)                                                                                                                                                                    |
 | `--model-upload-dir`      | `ONNX_SERVER_MODEL_UPLOAD_DIR`      | Directory for streaming uploaded model binaries to disk (TCP `CREATE_SESSION`).<br/>If empty, the OS temp directory is used. Set a disk-backed path when the temp dir is tmpfs (RAM), so large uploads do not defeat the streaming (OOM-avoidance) purpose.<br/>Default: empty (OS temp directory)                                               |
 | `--model-dir`             | `ONNX_SERVER_MODEL_DIR`             | Model directory path<br/>The onnx model files must be located in the following path:<br/>`${model_dir}/${model_name}/${model_version}/model.onnx` or<br/>`${model_dir}/${model_name}/${model_version}.onnx`<br/>Default: `models`                                                                                                               |
-| `--prepare-model`         | `ONNX_SERVER_PREPARE_MODEL`         | Pre-create some model sessions at server startup.<br/><br/>Format as a space-separated list of `model_name:model_version` or `model_name:model_version(opt1=val1, opt2=val2, ...)`. Option keys may use dotted notation to address nested groups (e.g. `cuda.device_id`, `session_options.intra_op_num_threads`). Repeating the `extensions` key accumulates a deduplicated array. Option entries that do not match the grammar are skipped silently rather than failing the whole list.<br/><br/>Examples:<br/>- `model1:v1 model2:v9`<br/>- `model1:v1(cuda=true) model2:v9(cuda=1)`<br/>- `bert:v1(cuda.device_id=0, cuda.gpu_mem_limit=2147483648)`<br/>- `bert:v1(session_options.intra_op_num_threads=4, session_options.graph_optimization_level=all)`<br/>- `bert:v1(openvino=true)`<br/>- `bert:v1(openvino.device=CPU)`<br/>- `bert:v1(extensions=/usr/local/lib/libortextensions.so)` |
+| `--prepare-model`         | `ONNX_SERVER_PREPARE_MODEL`         | Pre-create some model sessions at server startup.<br/><br/>Format as a space-separated list of `model_name:model_version` or `model_name:model_version(opt1=val1, opt2=val2, ...)`. Option keys may use dotted notation to address nested groups (e.g. `cuda.device_id`, `session_options.intra_op_num_threads`). Repeating the `extensions` key accumulates a deduplicated array. Option entries that do not match the grammar are skipped silently rather than failing the whole list.<br/><br/>Examples:<br/>- `model1:v1 model2:v9`<br/>- `model1:v1(cuda=true) model2:v9(cuda=1)`<br/>- `bert:v1(cuda.device_id=0, cuda.gpu_mem_limit=2147483648)`<br/>- `bert:v1(session_options.intra_op_num_threads=4, session_options.graph_optimization_level=all)`<br/>- `bert:v1(openvino=true, session_options.graph_optimization_level=disable)`<br/>- `bert:v1(openvino.device=CPU)`<br/>- `bert:v1(extensions=/usr/local/lib/libortextensions.so)` |
 
 ### Backend options
 
@@ -339,10 +339,18 @@ Enable it with `"openvino": true` (defaults to the `CPU` OpenVINO device) or an 
       "device": "CPU",
       "enable_causallm": false,
       "load_config": "{\"CPU\":{\"INFERENCE_NUM_THREADS\":2}}"
+    },
+    "session_options": {
+      "graph_optimization_level": "disable"
     }
   }
 }
 ```
+
+The OpenVINO documentation recommends disabling ORT graph optimizations
+(`options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_DISABLE_ALL`) when using
+OpenVINO; with `--prepare-model` this is expressed as
+`image:v1(openvino=true, session_options.graph_optimization_level=disable)`.
 
 - `device` (or legacy `device_type`) selects an `ov_device` reported by the plugin: `CPU` (default),
   `GPU`, `GPU.N`, `NPU`, or `AUTO` to use the plugin's automatic device selection.
