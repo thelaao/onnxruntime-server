@@ -24,6 +24,9 @@ The x86_64 CPU image also includes the OpenVINO plugin EP (`onnxruntime-ep-openv
 1.9.0 wheel, pinned by SHA-256) under `/opt/openvino-ep`. It is exposed to the server via
 `ONNX_SERVER_OPENVINO_PLUGIN_LIBRARY`; arm64 CPU images do not include it. Enable it per
 session with `"openvino": true` or `ONNX_SERVER_PREPARE_MODEL="...:...(openvino=true)"`.
+Build parallelism defaults to 8 (matching the previous Dockerfile) and can be overridden with
+`--build-arg BUILD_JOBS=<n>` (for example,
+`docker buildx build --build-arg BUILD_JOBS=4 ...`).
 
 The tags retain the existing format: `kibaes/onnxruntime-server:<version>-linux-cpu`,
 `<version>-linux-cuda12`, and `<version>-linux-cuda13`. The script prints these tags

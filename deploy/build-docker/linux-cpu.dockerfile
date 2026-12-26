@@ -34,8 +34,9 @@ RUN mkdir -p /opt/openvino-ep && \
          "linux/arm64") ;; \
     esac
 
+ARG BUILD_JOBS=8
 RUN cmake -DBoost_USE_STATIC_LIBS=ON -DOPENSSL_USE_STATIC_LIBS=ON -B build -S . -DCMAKE_BUILD_TYPE=Release
-RUN cmake --build build --parallel 2 --target onnxruntime_server_standalone
+RUN cmake --build build --parallel ${BUILD_JOBS} --target onnxruntime_server_standalone
 RUN cmake --install build --prefix /app/onnxruntime-server
 
 # target
